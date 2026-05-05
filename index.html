@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ランダムポケモン図鑑</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #080814;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #eee;
+    padding: 24px;
+    overflow-x: hidden;
+  }
+
+  /* ── Blobs ── */
+  .bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .blob {
+    position: absolute; border-radius: 50%;
+    filter: blur(90px); opacity: 0.2;
+    animation: drift 20s ease-in-out infinite alternate;
+    transition: background 1s;
+  }
+  .blob1 { width: 500px; height: 500px; top: -150px; left: -120px; animation-duration: 22s; }
+  .blob2 { width: 400px; height: 400px; bottom: -100px; right: -100px; animation-duration: 17s; animation-delay: -8s; }
+  @keyframes drift {
+    0%   { transform: translate(0,0) scale(1); }
+    50%  { transform: translate(50px,-40px) scale(1.1); }
+    100% { transform: translate(-30px,50px) scale(0.92); }
+  }
+
+  /* ── Card ── */
+  .card {
+    position: relative; z-index: 1;
+    background: rgba(12, 16, 38, 0.75);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 32px;
+    padding: 36px 36px 30px;
+    width: 100%; max-width: 420px;
+    box-shadow:
+      0 40px 100px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(255,255,255,0.06);
+    text-align: center;
+    transition: box-shadow 0.5s;
+  }
+
+  /* ── Number ── */
+  .dex-num {
+    font-size: 0.72rem; font-weight: 500;
+    letter-spacing: 0.2em; text-transform: uppercase;
+    color: #3a4a6a; margin-bottom: 8px;
+  }
+
+  /* ── Image ── */
+  .img-wrap {
+    position: relative;
+    width: 200px; height: 200px;
+    margin: 0 auto 20px;
+  }
+
+  .img-wrap::before {
+    content: '';
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.04) 0%, transparent 70%);
+  }
+
+  #pokemon-img {
+    width: 200px; height: 200px;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 24px rgba(0,0,0,0.5));
+    transition: opacity 0.3s, transform 0.4s;
+    opacity: 0;
+  }
+
+  #pokemon-img.loaded {
+    opacity: 1;
+    animation: imgIn 0.45s cubic-bezier(0.22,1,0.36,1);
+  }
+
+  @keyframes imgIn {
+    from { opacity: 0; transform: translateY(20px) scale(0.88); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* ── Name ── */
+  .name-ja {
+    font-size: 2rem; font-weight: 700;
+    letter-spacing: 0.05em; color: #eef2ff;
+    margin-bottom: 2px;
+    text-shadow: 0 0 30px rgba(167,139,250,0.3);
+    transition: color 0.5s;
+  }
+
+  .name-en {
+    font-size: 0.82rem; color: #3a4a6a;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  /* ── Types ── */
+  .types { display: flex; justify-content: center; gap: 8px; margin-bottom: 18px; }
+
+  .type-badge {
+    padding: 4px 14px; border-radius: 20px;
+    font-size: 0.75rem; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  /* ── Flavor text ── */
+  .flavor {
+    font-size: 0.83rem; line-height: 1.7;
+    color: #5a6a8a;
+    min-height: 3.4em;
+    margin-bottom: 20px;
+    padding: 0 4px;
+  }
+
+  /* ── Stats ── */
+  .stats { margin-bottom: 20px; }
+
+  .stat-row {
+    display: flex; align-items: center;
+    gap: 10px; margin-bottom: 7px;
+  }
+
+  .stat-label {
+    font-size: 0.68rem; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: #3a4a6a; width: 52px; text-align: right; flex-shrink: 0;
+  }
+
+  .stat-bar-bg {
+    flex: 1; height: 6px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 3px; overflow: hidden;
+  }
+
+  .stat-bar {
+    height: 100%; border-radius: 3px;
+    width: 0%;
+    transition: width 0.7s cubic-bezier(0.22,1,0.36,1);
+  }
+
+  .stat-val {
+    font-size: 0.75rem; font-variant-numeric: tabular-nums;
+    color: #4a5a7a; width: 28px; text-align: right; flex-shrink: 0;
+  }
+
+  /* ── Physical info ── */
+  .phys {
+    display: flex; justify-content: center; gap: 28px;
+    font-size: 0.78rem; color: #3a4a6a;
+    margin-bottom: 28px;
+  }
+  .phys span { font-weight: 600; color: #5a6a8a; }
+
+  /* ── Button ── */
+  .btn-random {
+    width: 100%; padding: 16px;
+    border: none; border-radius: 18px;
+    font-size: 0.95rem; font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6 55%, #a78bfa);
+    color: #fff;
+    box-shadow: 0 4px 28px rgba(99,102,241,0.4), inset 0 1px 0 rgba(255,255,255,0.15);
+    transition: box-shadow 0.25s, translate 0.15s, transform 0.12s;
+  }
+
+  .btn-random:not(:disabled):hover {
+    translate: 0 -2px;
+    box-shadow: 0 8px 36px rgba(99,102,241,0.55), inset 0 1px 0 rgba(255,255,255,0.15);
+  }
+  .btn-random:active { transform: scale(0.97); translate: 0 0; }
+  .btn-random:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-random::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.2) 50%, transparent 65%);
+    transform: translateX(-100%);
+  }
+  .btn-random:not(:disabled):hover::after {
+    transform: translateX(100%);
+    transition: transform 0.5s ease;
+  }
+
+  /* ── Spinner ── */
+  .spinner {
+    display: none;
+    width: 48px; height: 48px;
+    margin: 60px auto;
+    border: 3px solid rgba(255,255,255,0.06);
+    border-top-color: #6366f1;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .content { animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .error {
+    color: #f87171; font-size: 0.85rem;
+    padding: 20px 0; display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="bg">
+  <div class="blob blob1" id="blob1"></div>
+  <div class="blob blob2" id="blob2"></div>
+</div>
+
+<div class="card" id="card">
+  <div class="spinner" id="spinner"></div>
+  <div class="error" id="error">読み込みに失敗しました。もう一度お試しください。</div>
+
+  <div class="content" id="content" style="display:none">
+    <div class="dex-num" id="dex-num">#000</div>
+
+    <div class="img-wrap">
+      <img id="pokemon-img" src="" alt="">
+    </div>
+
+    <div class="name-ja" id="name-ja">—</div>
+    <div class="name-en" id="name-en">—</div>
+
+    <div class="types" id="types"></div>
+
+    <div class="flavor" id="flavor"></div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="phys">
+      <div>高さ <span id="height">—</span></div>
+      <div>重さ <span id="weight">—</span></div>
+    </div>
+  </div>
+
+  <button class="btn-random" id="btn" onclick="loadRandom()">
+    ✦ ランダムで表示
+  </button>
+</div>
+
+<script>
+  const TYPE_COLORS = {
+    normal:   { bg:'rgba(168,168,120,0.2)', color:'#a8a878', border:'rgba(168,168,120,0.4)' },
+    fire:     { bg:'rgba(240,128,48,0.2)',  color:'#f08030', border:'rgba(240,128,48,0.4)' },
+    water:    { bg:'rgba(104,144,240,0.2)', color:'#6890f0', border:'rgba(104,144,240,0.4)' },
+    electric: { bg:'rgba(248,208,48,0.2)',  color:'#f8d030', border:'rgba(248,208,48,0.4)' },
+    grass:    { bg:'rgba(120,200,80,0.2)',  color:'#78c850', border:'rgba(120,200,80,0.4)' },
+    ice:      { bg:'rgba(152,216,216,0.2)', color:'#98d8d8', border:'rgba(152,216,216,0.4)' },
+    fighting: { bg:'rgba(192,48,40,0.2)',   color:'#c03028', border:'rgba(192,48,40,0.4)' },
+    poison:   { bg:'rgba(160,64,160,0.2)',  color:'#a040a0', border:'rgba(160,64,160,0.4)' },
+    ground:   { bg:'rgba(224,192,104,0.2)', color:'#e0c068', border:'rgba(224,192,104,0.4)' },
+    flying:   { bg:'rgba(168,144,240,0.2)', color:'#a890f0', border:'rgba(168,144,240,0.4)' },
+    psychic:  { bg:'rgba(248,88,136,0.2)',  color:'#f85888', border:'rgba(248,88,136,0.4)' },
+    bug:      { bg:'rgba(168,184,32,0.2)',  color:'#a8b820', border:'rgba(168,184,32,0.4)' },
+    rock:     { bg:'rgba(184,160,56,0.2)',  color:'#b8a038', border:'rgba(184,160,56,0.4)' },
+    ghost:    { bg:'rgba(112,88,152,0.2)',  color:'#705898', border:'rgba(112,88,152,0.4)' },
+    dragon:   { bg:'rgba(112,56,248,0.2)',  color:'#7038f8', border:'rgba(112,56,248,0.4)' },
+    dark:     { bg:'rgba(112,88,72,0.2)',   color:'#705848', border:'rgba(112,88,72,0.4)' },
+    steel:    { bg:'rgba(184,184,208,0.2)', color:'#b8b8d0', border:'rgba(184,184,208,0.4)' },
+    fairy:    { bg:'rgba(238,153,172,0.2)', color:'#ee99ac', border:'rgba(238,153,172,0.4)' },
+  };
+
+  const TYPE_JA = {
+    normal:'ノーマル', fire:'ほのお', water:'みず', electric:'でんき',
+    grass:'くさ', ice:'こおり', fighting:'かくとう', poison:'どく',
+    ground:'じめん', flying:'ひこう', psychic:'エスパー', bug:'むし',
+    rock:'いわ', ghost:'ゴースト', dragon:'ドラゴン', dark:'あく',
+    steel:'はがね', fairy:'フェアリー',
+  };
+
+  const STAT_LABELS = { hp:'HP', attack:'こうげき', defense:'ぼうぎょ',
+    'special-attack':'とくこう', 'special-defense':'とくぼう', speed:'すばやさ' };
+
+  const STAT_COLORS = {
+    hp:'#f87171', attack:'#fb923c', defense:'#fbbf24',
+    'special-attack':'#60a5fa', 'special-defense':'#a78bfa', speed:'#34d399'
+  };
+
+  function randId() { return Math.floor(Math.random() * 1025) + 1; }
+
+  function setBlobs(types) {
+    const first = types[0] || 'normal';
+    const c = TYPE_COLORS[first] || TYPE_COLORS.normal;
+    const raw = c.color;
+    document.getElementById('blob1').style.background =
+      `radial-gradient(circle, ${raw}99, ${raw}22)`;
+    document.getElementById('blob2').style.background =
+      `radial-gradient(circle, ${raw}66, transparent)`;
+  }
+
+  async function loadRandom() {
+    const btn = document.getElementById('btn');
+    const spinner = document.getElementById('spinner');
+    const content = document.getElementById('content');
+    const errorEl = document.getElementById('error');
+
+    btn.disabled = true;
+    spinner.style.display = 'block';
+    content.style.display = 'none';
+    errorEl.style.display = 'none';
+
+    try {
+      const id = randId();
+      const [pRes, sRes] = await Promise.all([
+        fetch(`https://pokeapi.co/api/v2/pokemon/${id}`),
+        fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`)
+      ]);
+      if (!pRes.ok || !sRes.ok) throw new Error('fetch failed');
+      const [p, s] = await Promise.all([pRes.json(), sRes.json()]);
+
+      // Number
+      document.getElementById('dex-num').textContent =
+        '#' + String(p.id).padStart(4, '0');
+
+      // Image
+      const img = document.getElementById('pokemon-img');
+      const artwork = p.sprites?.other?.['official-artwork']?.front_default
+        || p.sprites?.front_default || '';
+      img.classList.remove('loaded');
+      img.onload = () => img.classList.add('loaded');
+      img.src = artwork;
+      img.alt = p.name;
+
+      // Names
+      const jaName = s.names?.find(n => n.language.name === 'ja')?.name || p.name;
+      document.getElementById('name-ja').textContent = jaName;
+      document.getElementById('name-en').textContent = p.name;
+
+      // Types
+      const types = p.types.map(t => t.type.name);
+      const typesEl = document.getElementById('types');
+      typesEl.innerHTML = '';
+      types.forEach(t => {
+        const c = TYPE_COLORS[t] || TYPE_COLORS.normal;
+        const badge = document.createElement('span');
+        badge.className = 'type-badge';
+        badge.textContent = TYPE_JA[t] || t;
+        badge.style.cssText = `background:${c.bg};color:${c.color};border-color:${c.border}`;
+        typesEl.appendChild(badge);
+      });
+
+      // Blob colors
+      setBlobs(types);
+
+      // Flavor text
+      const flavorEntry = s.flavor_text_entries?.find(f => f.language.name === 'ja');
+      document.getElementById('flavor').textContent =
+        flavorEntry ? flavorEntry.flavor_text.replace(/\f/g, ' ') : '';
+
+      // Stats
+      const statsEl = document.getElementById('stats');
+      statsEl.innerHTML = '';
+      p.stats.forEach(st => {
+        const key = st.stat.name;
+        const val = st.base_stat;
+        const pct = Math.min(100, (val / 255) * 100);
+        const color = STAT_COLORS[key] || '#60a5fa';
+        const row = document.createElement('div');
+        row.className = 'stat-row';
+        row.innerHTML = `
+          <div class="stat-label">${STAT_LABELS[key] || key}</div>
+          <div class="stat-bar-bg">
+            <div class="stat-bar" data-pct="${pct}" style="background:${color}"></div>
+          </div>
+          <div class="stat-val">${val}</div>
+        `;
+        statsEl.appendChild(row);
+      });
+
+      // Animate stat bars
+      requestAnimationFrame(() => {
+        statsEl.querySelectorAll('.stat-bar').forEach(bar => {
+          bar.style.width = bar.dataset.pct + '%';
+        });
+      });
+
+      // Physical
+      document.getElementById('height').textContent = (p.height / 10).toFixed(1) + ' m';
+      document.getElementById('weight').textContent = (p.weight / 10).toFixed(1) + ' kg';
+
+      spinner.style.display = 'none';
+      content.style.display = 'block';
+
+    } catch(e) {
+      spinner.style.display = 'none';
+      errorEl.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Load on start
+  loadRandom();
+</script>
+</body>
+</html>
